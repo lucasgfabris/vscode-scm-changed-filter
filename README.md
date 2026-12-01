@@ -1,15 +1,19 @@
 # SCM Changed Filter
 
 A button in the VS Code Source Control header that toggles between showing every Git repository and
-showing only the ones with changes (staged, unstaged, untracked or merge conflicts). It uses the
-native tree, so commit, stage, discard, push and everything else keep working as usual.
+showing only the ones that need attention: changes (staged, unstaged, untracked or merge conflicts),
+commits to push or pull, or a branch that still has to be published. It uses the native tree, so commit, stage, discard, push and everything else keep working as usual.
 
 Useful for multi-root workspaces with many repositories, where most of them are clean most of the time.
 
 ## Usage
 
-- Click the funnel icon at the top of Source Control. Only repositories with changes stay visible,
-  and the list updates as you edit, commit or stash. Click it again to show all of them.
+- Click the funnel icon at the top of Source Control. Only repositories with changes or pending
+  sync stay visible, and the list updates as you edit, commit, push or stash. A repository you just
+  committed to stays visible until you push. Click the icon again to show all of them.
+- "Pending sync" follows the Git extension: commits ahead of or behind the upstream (behind is only
+  known after a fetch, so it depends on `git.autofetch`), or a branch with no upstream in a
+  repository that has a remote.
 - The on/off state applies to every window and survives a reload.
 - With the filter on, a new window applies it a few seconds after you first open Source Control.
 - If something gets out of sync (for example, you hid a repository by hand under
@@ -29,7 +33,7 @@ Useful for multi-root workspaces with many repositories, where most of them are 
 
 VS Code has no public API to hide a repository from Source Control. The extension:
 
-1. Reads each repository's changes through the public API of the built-in Git extension.
+1. Reads each repository's changes and ahead/behind counts through the public API of the built-in Git extension.
 2. Hides or shows a repository by running the same internal command used by
    "View & Sort › Repositories": `workbench.scm.action.toggleRepositoryVisibility.scm<N>`.
 3. Finds out which `scm<N>` belongs to which folder by passing `{ $mid: 5, handle: N }` through

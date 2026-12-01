@@ -4,8 +4,9 @@ import {
   countChanges,
   GitState,
   handleFromCommand,
-  hasChanges,
+  hasPendingSync,
   matchByOrder,
+  needsAttention,
   normalizeRoot,
   planReset,
   requiredToggles,
@@ -14,6 +15,7 @@ import {
 function state(partial: Partial<GitState> = {}): GitState {
   return {
     HEAD: { name: 'main' },
+    remotes: [],
     mergeChanges: [],
     indexChanges: [],
     workingTreeChanges: [],
@@ -26,19 +28,43 @@ test('countChanges: nothing changed is zero', () => {
   assert.equal(countChanges(state()), 0);
 });
 
-test('hasChanges: each kind of change counts on its own', () => {
-  assert.equal(hasChanges(state({ indexChanges: [1] })), true);
-  assert.equal(hasChanges(state({ workingTreeChanges: [1] })), true);
-  assert.equal(hasChanges(state({ untrackedChanges: [1] })), true);
-  assert.equal(hasChanges(state({ mergeChanges: [1] })), true);
+test('needsAttention: each kind of change counts on its own', () => {
+  assert.equal(needsAttention(state({ indexChanges: [1] })), true);
+  assert.equal(needsAttention(state({ workingTreeChanges: [1] })), true);
+  assert.equal(needsAttention(state({ untrackedChanges: [1] })), true);
+  assert.equal(needsAttention(state({ mergeChanges: [1] })), true);
 });
 
-test('hasChanges: clean repository with loaded status has no changes', () => {
-  assert.equal(hasChanges(state()), false);
+test('needsAttention: clean repository with loaded status has no changes', () => {
+  assert.equal(needsAttention(state()), false);
 });
 
-test('hasChanges: repository whose status has not loaded counts as changed', () => {
-  assert.equal(hasChanges(state({ HEAD: undefined })), true);
+test('needsAttention: repository whose status has not loaded counts as changed', () => {
+  assert.equal(needsAttention(state({ HEAD: undefined })), true);
+});
+
+const tracked = { name: 'main', upstream: { remote: 'origin', name: 'main' }, ahead: 0, behind: 0 };
+
+test('hasPendingSync: branch in sync with its upstream has nothing pending', () => {
+  assert.equal(hasPendingSync(state({ HEAD: tracked, remotes: ['origin'] })), false);
+});
+
+test('hasPendingSync: commits to push or to pull are pending', () => {
+  assert.equal(hasPendingSync(state({ HEAD: { ...tracked, ahead: 2 }, remotes: ['origin'] })), true);
+  assert.equal(hasPendingSync(state({ HEAD: { ...tracked, behind: 1 }, remotes: ['origin'] })), true);
+});
+
+test('hasPendingSync: branch without upstream is pending only when there is a remote', () => {
+  assert.equal(hasPendingSync(state({ HEAD: { name: 'feature' }, remotes: ['origin'] })), true);
+  assert.equal(hasPendingSync(state({ HEAD: { name: 'feature' }, remotes: [] })), false);
+});
+
+test('hasPendingSync: detached HEAD has nothing to publish', () => {
+  assert.equal(hasPendingSync(state({ HEAD: {}, remotes: ['origin'] })), false);
+});
+
+test('needsAttention: clean repository with commits to push stays visible', () => {
+  assert.equal(needsAttention(state({ HEAD: { ...tracked, ahead: 1 }, remotes: ['origin'] })), true);
 });
 
 test('handleFromCommand: extracts the number from the visibility command', () => {

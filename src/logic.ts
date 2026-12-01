@@ -1,7 +1,15 @@
 export const VISIBILITY_COMMAND_PATTERN = /^workbench\.scm\.action\.toggleRepositoryVisibility\.scm(\d+)$/;
 
+export interface GitBranch {
+  readonly name?: string;
+  readonly upstream?: unknown;
+  readonly ahead?: number;
+  readonly behind?: number;
+}
+
 export interface GitState {
-  readonly HEAD: unknown;
+  readonly HEAD: GitBranch | undefined;
+  readonly remotes: readonly unknown[];
   readonly mergeChanges: readonly unknown[];
   readonly indexChanges: readonly unknown[];
   readonly workingTreeChanges: readonly unknown[];
@@ -17,10 +25,19 @@ export function countChanges(state: GitState): number {
   );
 }
 
-export function hasChanges(state: GitState): boolean {
+/** Commits to push or pull, or a branch that still has to be published. */
+export function hasPendingSync(state: GitState): boolean {
+  const head = state.HEAD;
+  if (!head) return false;
+  if (head.upstream) return (head.ahead ?? 0) > 0 || (head.behind ?? 0) > 0;
+  // Same rule as the "Publish Branch" button: a named branch, no upstream, and somewhere to publish it.
+  return head.name !== undefined && state.remotes.length > 0;
+}
+
+export function needsAttention(state: GitState): boolean {
   // Without HEAD the first status has not loaded yet, so empty arrays do not mean "clean".
   if (state.HEAD === undefined) return true;
-  return countChanges(state) > 0;
+  return countChanges(state) > 0 || hasPendingSync(state);
 }
 
 export function handleFromCommand(id: string): number | undefined {

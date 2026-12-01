@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { GitState, hasChanges, normalizeRoot } from './logic';
+import { GitState, needsAttention, normalizeRoot } from './logic';
 
 // Subset of extensions/git/src/api/git.d.ts used by this extension.
 interface RepositoryState extends GitState {
@@ -62,7 +62,7 @@ export class Git implements vscode.Disposable {
   }
 
   desiredVisibility(): Map<string, boolean> {
-    return new Map(this.api.repositories.map((repository) => [rootOf(repository), hasChanges(repository.state)]));
+    return new Map(this.api.repositories.map((repository) => [rootOf(repository), needsAttention(repository.state)]));
   }
 
   listen(listeners: GitListeners): void {
